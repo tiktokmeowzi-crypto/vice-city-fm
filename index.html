@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Vice City FM — Full Server Player</title>
+  <style>
+    :root {
+      --bg-dark: #090414;
+      --card-bg: rgba(20, 10, 42, 0.88);
+      --pink: #ff2a85;
+      --pink-glow: rgba(255, 42, 133, 0.55);
+      --cyan: #00f0ff;
+      --cyan-glow: rgba(0, 240, 255, 0.45);
+      --sunset: linear-gradient(135deg, #ff9a00 0%, #ff2a85 55%, #7b2cbf 100%);
+      --text: #ffffff;
+      --muted: #b5a8d5;
+      --border: rgba(255, 42, 133, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 50% 15%, rgba(255, 42, 133, 0.25) 0%, transparent 50%),
+        linear-gradient(transparent 95%, rgba(0, 240, 255, 0.15) 96%),
+        linear-gradient(90deg, transparent 95%, rgba(255, 42, 133, 0.12) 96%);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 14px;
+    }
+
+    .player {
+      width: 100%; max-width: 450px; background: var(--card-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--border); border-radius: 28px; padding: 20px;
+      box-shadow: 0 0 35px rgba(255, 42, 133, 0.25), 0 0 70px rgba(0, 240, 255, 0.12);
+    }
+
+    .vc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .vc-logo { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: 1px; background: var(--sunset); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .vc-badge { font-size: 11px; font-weight: 700; color: var(--cyan); border: 1px solid var(--cyan); padding: 3px 8px; border-radius: 20px; box-shadow: 0 0 10px var(--cyan-glow); }
+    .search-box { display: flex; gap: 8px; margin-bottom: 14px; }
+    .search-input { flex: 1; background: rgba(10, 5, 24, 0.75); border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 14px; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; }
+    .search-btn { background: var(--sunset); color: #fff; border-radius: 14px; padding: 0 14px; font-weight: 700; font-size: 13px; text-transform: uppercase; box-shadow: 0 4px 15px var(--pink-glow); }
+<!-- КОНЕЦ ЧАСТИ 1 -->
+    .now-playing { display: flex; align-items: center; gap: 14px; background: rgba(12, 6, 28, 0.7); padding: 12px; border-radius: 20px; border: 1px solid rgba(255, 42, 133, 0.28); margin-bottom: 12px; }
+    .cover-wrap { width: 70px; height: 70px; border-radius: 14px; overflow: hidden; flex-shrink: 0; border: 1.5px solid var(--cyan); box-shadow: 0 0 16px var(--cyan-glow); }
+    .cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .track-meta { flex: 1; overflow: hidden; }
+    .track-title { font-size: 16px; font-weight: 800; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-artist { font-size: 13px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+    canvas { width: 100%; height: 20px; display: block; }
+    .progress-area { margin-bottom: 12px; }
+    .progress-bar { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; cursor: pointer; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); border-radius: 3px; }
+    .time-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+    .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    button { background: none; border: none; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.18s; }
+    button:active { transform: scale(0.92); }
+    .btn-sec { width: 36px; height: 36px; color: var(--muted); border-radius: 50%; }
+    .btn-sec.active { color: var(--cyan); filter: drop-shadow(0 0 6px var(--cyan)); }
+    .btn-main { width: 54px; height: 54px; background: var(--sunset); border-radius: 50%; box-shadow: 0 0 22px var(--pink-glow); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab-btn { flex: 1; padding: 7px; border-radius: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+    .tab-btn.active { background: rgba(255, 42, 133, 0.25); color: #fff; border: 1px solid var(--pink); }
+    .upload-btn { padding: 7px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; background: rgba(0, 240, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.4); cursor: pointer; }
+    .pl-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .pl-chip { padding: 5px 11px; border-radius: 16px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(255, 255, 255, 0.07); color: var(--muted); border: 1px solid transparent; flex-shrink: 0; }
+    .pl-chip.active { background: rgba(0, 240, 255, 0.18); color: #fff; border-color: var(--cyan); }
+    .pl-create { background: rgba(255, 42, 133, 0.2); color: #ff85b8; border: 1px dashed var(--pink); }
+    .pl-del-bar { display: none; justify-content: flex-end; margin-bottom: 6px; }
+    .pl-del-btn { font-size: 11px; color: #ff6b8b; background: rgba(255, 42, 133, 0.14); border: 1px solid rgba(255, 42, 133, 0.4); padding: 4px 10px; border-radius: 8px; font-weight: 700; }
+    .panel { height: 205px; overflow-y: auto; padding-right: 4px; }
+    .playlist { display: flex; flex-direction: column; gap: 6px; }
+    .track-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 12px; cursor: pointer; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; }
+    .track-item.active { background: linear-gradient(90deg, rgba(255, 42, 133, 0.22), rgba(0, 240, 255, 0.12)); border-color: var(--pink); }
+    .item-cover { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+    .item-meta { flex: 1; overflow: hidden; }
+    .item-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .act-btn { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; font-weight: 800; }
+    .add-pl-btn { background: rgba(0, 240, 255, 0.14); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.35); }
+    .del-tr-btn { background: rgba(255, 42, 133, 0.16); color: #ff6b8b; border: 1px solid rgba(255, 42, 133, 0.4); font-size: 12px; }
+    .lyrics-box { display: none; text-align: center; padding: 10px 8px; line-height: 1.7; }
+    .lyric-line { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 10px; transition: 0.25s; }
+    .lyric-line.active { color: #fff; font-size: 17px; font-weight: 800; text-shadow: 0 0 12px var(--pink), 0 0 24px var(--cyan); }
+    .status { text-align: center; font-size: 13px; color: var(--muted); padding: 35px 10px; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(5, 2, 14, 0.82); justify-content: center; align-items: center; padding: 20px; z-index: 99; }
+    .modal-card { width: 100%; max-width: 340px; background: #160b30; border: 1.5px solid var(--pink); border-radius: 22px; padding: 18px; box-shadow: 0 0 30px var(--pink-glow); }
+    .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 12px; color: var(--cyan); }
+    .modal-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 200px; overflow-y: auto; }
+    .modal-item { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.07); text-align: left; font-size: 14px; font-weight: 600; justify-content: flex-start; }
+    .modal-close { width: 100%; padding: 9px; border-radius: 12px; background: rgba(255, 42, 133, 0.25); font-weight: 700; }
+  </style>
+</head>
+<!-- КОНЕЦ ЧАСТИ 2 -->
+<body>
+<div class="player">
+  <div class="vc-header">
+    <div class="vc-logo">VICE CITY FM</div>
+    <div class="vc-badge">FULL STREAM</div>
+  </div>
+  <form class="search-box" id="searchForm">
+    <input type="text" class="search-input" id="searchInput" placeholder="Юрий Шатунов, Не бойся ночи..." value="Не бойся ночи">
+    <button type="submit" class="search-btn">Поиск</button>
+  </form>
+  <div class="now-playing">
+    <div class="cover-wrap"><img id="coverImg" src="" alt="Cover"></div>
+    <div class="track-meta">
+      <div class="track-title" id="title">Настраиваем эфир...</div>
+      <div class="track-artist" id="artist">Vice City Server</div>
+      <canvas id="visualizer"></canvas>
+    </div>
+  </div>
+  <div class="progress-area">
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="time-row"><span id="currentTime">0:00</span><span id="duration">0:00</span></div>
+  </div>
+  <div class="controls">
+    <button class="btn-sec" id="shuffleBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
+    <button class="btn-sec" id="prevBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+    <button class="btn-main" id="playBtn"><svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="btn-sec" id="nextBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    <button class="btn-sec" id="repeatBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabPlaylist">Треки</button>
+    <button class="tab-btn" id="tabLyrics">Текст (Lyrics)</button>
+    <label class="upload-btn">+ MP3<input type="file" id="fileInput" accept="audio/*" multiple hidden></label>
+  </div>
+  <div class="pl-bar" id="plBar"></div>
+  <div class="pl-del-bar" id="plDelBar">
+    <button class="pl-del-btn" id="delPlBtn">🗑 Удалить этот плейлист</button>
+  </div>
+  <div class="panel">
+    <div class="playlist" id="playlist"><div class="status">Загружаем треки с сервера...</div></div>
+    <div class="lyrics-box" id="lyricsBox"><div class="status">Выберите трек, чтобы увидеть слова песни</div></div>
+  </div>
+</div>
+<div class="modal" id="plModal">
+  <div class="modal-card">
+    <div class="modal-title">Добавить в плейлист:</div>
+    <div class="modal-list" id="modalList"></div>
+    <button class="modal-close" id="modalClose">Отмена</button>
+  </div>
+</div>
+<audio id="audio" playsinline></audio>
+<!-- КОНЕЦ ЧАСТИ 3 -->
+<script>
+  // Безопасно подгружаем библиотеку hls.js для потоков SoundCloud (.m3u8)
+  (function() {
+    const s = document.createElement("script");
+    s.src = "https://" + "cdn.jsdelivr." + "net/npm/hls.js@latest";
+    document.head.appendChild(s);
+  })();
+
+  const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+  const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+  const DEFAULT_COVER = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='100' height='100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff9a00'/%3E%3Cstop offset='100%25' stop-color='%23ff2a85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23g)'/%3E%3Ctext x='50%25' y='58%25' font-size='40' text-anchor='middle' fill='white'%3E%E2%99%AB%3C/text%3E%3C/svg%3E";
+
+  let playlists = JSON.parse(localStorage.getItem("vc_srv_pl") || "null") || { "Эфир": [], "Избранное": [] };
+  let activePlName = "Эфир", currentIndex = 0, isPlaying = false, isShuffle = false, isRepeat = false, syncedLyrics = [], trackToSave = null;
+
+  const audio = document.getElementById("audio"), titleEl = document.getElementById("title"), artistEl = document.getElementById("artist");
+  const coverImg = document.getElementById("coverImg"), playBtn = document.getElementById("playBtn"), playIcon = document.getElementById("playIcon");
+  const playlistEl = document.getElementById("playlist"), lyricsBox = document.getElementById("lyricsBox"), plBar = document.getElementById("plBar");
+  const plDelBar = document.getElementById("plDelBar"), plModal = document.getElementById("plModal"), modalList = document.getElementById("modalList");
+  const canvas = document.getElementById("visualizer"), ctx = canvas.getContext("2d");
+  coverImg.src = DEFAULT_COVER;
+  coverImg.onerror = () => { coverImg.src = DEFAULT_COVER; };
+
+  function savePlaylists() {
+    const clean = {};
+    for (let name in playlists) {
+      if (name === "Эфир") continue;
+      clean[name] = playlists[name].filter(t => !t.isLocal);
+    }
+    clean["Эфир"] = [];
+    localStorage.setItem("vc_srv_pl", JSON.stringify(clean));
+  }
+
+  function renderPlBar() {
+    plBar.innerHTML = "";
+    Object.keys(playlists).forEach(name => {
+      const btn = document.createElement("button");
+      btn.className = "pl-chip" + (name === activePlName ? " active" : "");
+      btn.textContent = `${name} (${playlists[name].length})`;
+      btn.onclick = () => { activePlName = name; renderPlBar(); renderPlaylist(); };
+      plBar.appendChild(btn);
+    });
+    const createBtn = document.createElement("button");
+    createBtn.className = "pl-chip pl-create"; createBtn.textContent = "+ Создать";
+    createBtn.onclick = () => {
+      const name = prompt("Название нового плейлиста:");
+      if (name && name.trim()) {
+        const cleanName = name.trim();
+        if (!playlists[cleanName]) playlists[cleanName] = [];
+        activePlName = cleanName; savePlaylists(); renderPlBar(); renderPlaylist();
+      }
+    };
+    plBar.appendChild(createBtn);
+    plDelBar.style.display = (activePlName !== "Эфир" && activePlName !== "Избранное") ? "flex" : "none";
+  }
+
+  document.getElementById("delPlBtn").onclick = () => {
+    if (activePlName === "Эфир" || activePlName === "Избранное") return;
+    if (confirm(`Удалить плейлист «${activePlName}»?`)) {
+      delete playlists[activePlName]; activePlName = "Эфир";
+      savePlaylists(); renderPlBar(); renderPlaylist();
+    }
+  };
+
+  function openAddModal(track) {
+    trackToSave = track; modalList.innerHTML = "";
+    Object.keys(playlists).filter(n => n !== "Эфир").forEach(name => {
+      const btn = document.createElement("button");
+      btn.className = "modal-item"; btn.textContent = `📁 ${name} (${playlists[name].length})`;
+      btn.onclick = () => {
+        if (!playlists[name].some(t => t.id === trackToSave.id)) {
+          playlists[name].push({ ...trackToSave }); savePlaylists(); renderPlBar();
+        }
+        plModal.style.display = "none";
+      };
+      modalList.appendChild(btn);
+    });
+    const newBtn = document.createElement("button");
+    newBtn.className = "modal-item"; newBtn.style.color = "#00f0ff"; newBtn.textContent = "+ Новый плейлист...";
+    newBtn.onclick = () => {
+      const name = prompt("Название плейлиста:");
+      if (name && name.trim()) {
+        const cleanName = name.trim();
+        if (!playlists[cleanName]) playlists[cleanName] = [];
+        playlists[cleanName].push({ ...trackToSave }); savePlaylists(); renderPlBar();
+        plModal.style.display = "none";
+      }
+    };
+    modalList.appendChild(newBtn); plModal.style.display = "flex";
+  }
+
+  document.getElementById("modalClose").onclick = () => plModal.style.display = "none";
+  document.getElementById("tabPlaylist").onclick = () => {
+    document.getElementById("tabPlaylist").classList.add("active"); document.getElementById("tabLyrics").classList.remove("active");
+    playlistEl.style.display = "flex"; lyricsBox.style.display = "none";
+  };
+  document.getElementById("tabLyrics").onclick = () => {
+    document.getElementById("tabLyrics").classList.add("active"); document.getElementById("tabPlaylist").classList.remove("active");
+    playlistEl.style.display = "none"; lyricsBox.style.display = "block";
+  };
+
+  function drawBars() {
+    requestAnimationFrame(drawBars);
+    canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const bars = 26, barW = (canvas.width / bars) - 3, now = Date.now() / 140;
+    for (let i = 0; i < bars; i++) {
+      let h = 3;
+      if (isPlaying) h = Math.max(4, ((Math.sin(now + i * 0.5) * 0.5 + 0.5) * (Math.cos(now * 1.6 - i * 0.35) * 0.5 + 0.5)) * (canvas.height - 2));
+      ctx.fillStyle = isPlaying ? (i % 2 === 0 ? "#ff2a85" : "#00f0ff") : "rgba(255,255,255,0.15)";
+      ctx.beginPath(); ctx.roundRect(i * (barW + 3), canvas.height - h, barW, h, 2); ctx.fill();
+    }
+  }
+  drawBars();
+
+  async function fetchLyrics(artist, title) {
+    syncedLyrics = []; lyricsBox.innerHTML = '<div class="status">Ищем текст песни...</div>';
+    const cleanTitle = title.replace(/\(.*?\)|\[.*?\]/g, "").trim();
+    const cleanArtist = artist.split(/[,&]/)[0].trim();
+    try {
+      const lrcUrl = "https://" + "lrclib.net" + "/api/search?track_name=" + encodeURIComponent(cleanTitle) + "&artist_name=" + encodeURIComponent(cleanArtist);
+      const res = await fetch(lrcUrl); const list = await res.json();
+      if (!list || !list.length) { lyricsBox.innerHTML = '<div class="status">Текст не найден</div>'; return; }
+      const best = list.find(x => x.syncedLyrics) || list.find(x => x.plainLyrics) || list[0];
+      if (best.syncedLyrics) {
+        const regex = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
+        best.syncedLyrics.split("\n").forEach(line => {
+          const m = line.match(regex);
+          if (m && m[4].trim()) syncedLyrics.push({ time: parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3].padEnd(3, "0"), 10) / 1000, text: m[4].trim() });
+        });
+        lyricsBox.innerHTML = syncedLyrics.map((item, idx) => `<div class="lyric-line" id="lrc-${idx}">${item.text}</div>`).join("");
+      } else if (best.plainLyrics) {
+        lyricsBox.innerHTML = best.plainLyrics.split("\n").filter(l => l.trim()).map(l => `<div class="lyric-line active" style="font-size:15px;">${l}</div>`).join("");
+      } else lyricsBox.innerHTML = '<div class="status">Нет слов для этой песни</div>';
+    } catch (e) { lyricsBox.innerHTML = '<div class="status">Не удалось загрузить текст</div>'; }
+  }
+<!-- КОНЕЦ ЧАСТИ 4 -->
+  function updateMediaSession(track) {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title, artist: track.artist, album: "VICE CITY FM",
+      artwork: [{ src: track.cover || DEFAULT_COVER, sizes: "480x480", type: "image/jpeg" }]
+    });
+    navigator.mediaSession.setActionHandler("play", () => { audio.play(); isPlaying = true; playIcon.innerHTML = PAUSE_SVG; });
+    navigator.mediaSession.setActionHandler("pause", () => { audio.pause(); isPlaying = false; playIcon.innerHTML = PLAY_SVG; });
+    navigator.mediaSession.setActionHandler("previoustrack", prevTrack);
+    navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
+  }
+
+  async function queryServer(term) {
+    const res = await fetch("/api/search?q=" + encodeURIComponent(term));
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  }
+
+  async function searchMusic(query) {
+    if (!query.trim()) return;
+    activePlName = "Эфир"; renderPlBar();
+    playlistEl.innerHTML = '<div class="status">Ищем полные треки через сервер...</div>';
+    try {
+      const found = await queryServer(query);
+      if (!found.length) { playlistEl.innerHTML = '<div class="status">Ничего не найдено</div>'; return; }
+      playlists["Эфир"] = [...playlists["Эфир"].filter(t => t.isLocal), ...found];
+      renderPlBar(); renderPlaylist();
+      if (!isPlaying && playlists["Эфир"].length) loadTrack(0);
+    } catch (e) { playlistEl.innerHTML = '<div class="status">Ошибка сервера: ' + e.message + '</div>'; }
+  }
+
+  function loadTrack(index) {
+    const list = playlists[activePlName] || [];
+    if (!list[index]) return;
+    currentIndex = index; const t = list[index];
+    titleEl.textContent = t.title; artistEl.textContent = t.artist; coverImg.src = t.cover || DEFAULT_COVER;
+
+    if (window.hlsInstance) { window.hlsInstance.destroy(); window.hlsInstance = null; }
+    if (window.Hls && Hls.isSupported() && !t.isLocal) {
+      const hls = new Hls();
+      hls.loadSource(t.url);
+      hls.attachMedia(audio);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { if (isPlaying) audio.play(); });
+      hls.on(Hls.Events.ERROR, (e, data) => {
+        if (data.fatal) { hls.destroy(); audio.src = t.url; if (isPlaying) audio.play(); }
+      });
+      window.hlsInstance = hls;
+    } else {
+      audio.src = t.url;
+      if (isPlaying) audio.play();
+    }
+
+    updateMediaSession(t); renderPlaylist(); fetchLyrics(t.artist, t.title);
+  }
+
+  function togglePlay() {
+    const list = playlists[activePlName] || [];
+    if (!list.length) return;
+    if (isPlaying) { audio.pause(); isPlaying = false; playIcon.innerHTML = PLAY_SVG; }
+    else { audio.play(); isPlaying = true; playIcon.innerHTML = PAUSE_SVG; }
+  }
+
+  function nextTrack() {
+    const list = playlists[activePlName] || [];
+    if (!list.length) return;
+    currentIndex = isShuffle ? Math.floor(Math.random() * list.length) : (currentIndex + 1) % list.length;
+    loadTrack(currentIndex);
+  }
+
+  function prevTrack() {
+    const list = playlists[activePlName] || [];
+    if (!list.length) return;
+    currentIndex = (currentIndex - 1 + list.length) % list.length;
+    loadTrack(currentIndex);
+  }
+
+  function formatTime(sec) {
+    if (isNaN(sec)) return "0:00";
+    return `${Math.floor(sec / 60)}:${Math.floor(sec % 60) < 10 ? "0" : ""}${Math.floor(sec % 60)}`;
+  }
+
+  function renderPlaylist() {
+    const list = playlists[activePlName] || [];
+    playlistEl.innerHTML = list.length ? "" : '<div class="status">Плейлист пуст. Нажмите «+» на любом треке из Эфира.</div>';
+    list.forEach((t, i) => {
+      const div = document.createElement("div");
+      div.className = "track-item" + (i === currentIndex ? " active" : "");
+      const delBtnHtml = activePlName !== "Эфир" ? `<button class="act-btn del-tr-btn" title="Удалить">✕</button>` : "";
+      div.innerHTML = `<img class="item-cover" src="${t.cover || DEFAULT_COVER}" onerror="this.src=DEFAULT_COVER"><div class="item-meta"><div class="item-name">${t.title}</div><div class="item-sub">${t.artist}</div></div><div class="item-actions"><button class="act-btn add-pl-btn" title="В плейлист">+</button>${delBtnHtml}</div>`;
+      div.querySelector(".add-pl-btn").onclick = (e) => { e.stopPropagation(); openAddModal(t); };
+      if (activePlName !== "Эфир") {
+        div.querySelector(".del-tr-btn").onclick = (e) => {
+          e.stopPropagation();
+          playlists[activePlName].splice(i, 1);
+          if (currentIndex >= playlists[activePlName].length) currentIndex = Math.max(0, playlists[activePlName].length - 1);
+          savePlaylists(); renderPlBar(); renderPlaylist();
+        };
+      }
+      div.onclick = () => { isPlaying = true; playIcon.innerHTML = PAUSE_SVG; loadTrack(i); };
+      playlistEl.appendChild(div);
+    });
+  }
+
+  document.getElementById("searchForm").onsubmit = (e) => { e.preventDefault(); document.getElementById("tabPlaylist").click(); searchMusic(document.getElementById("searchInput").value); };
+  playBtn.onclick = togglePlay;
+  document.getElementById("nextBtn").onclick = nextTrack;
+  document.getElementById("prevBtn").onclick = prevTrack;
+  document.getElementById("shuffleBtn").onclick = function() { isShuffle = !isShuffle; this.classList.toggle("active", isShuffle); };
+  document.getElementById("repeatBtn").onclick = function() { isRepeat = !isRepeat; this.classList.toggle("active", isRepeat); };
+
+  audio.ontimeupdate = () => {
+    document.getElementById("progressFill").style.width = ((audio.currentTime / audio.duration) * 100 || 0) + "%";
+    document.getElementById("currentTime").textContent = formatTime(audio.currentTime);
+    document.getElementById("duration").textContent = formatTime(audio.duration);
+    if (syncedLyrics.length) {
+      let activeIdx = -1;
+      for (let i = 0; i < syncedLyrics.length; i++) if (audio.currentTime >= syncedLyrics[i].time) activeIdx = i; else break;
+      document.querySelectorAll(".lyric-line").forEach((el, idx) => {
+        if (idx === activeIdx) { if (!el.classList.contains("active")) { el.classList.add("active"); el.scrollIntoView({ behavior: "smooth", block: "center" }); } }
+        else el.classList.remove("active");
+      });
+    }
+  };
+
+  audio.onended = () => { if (isRepeat) { audio.currentTime = 0; audio.play(); } else nextTrack(); };
+  document.getElementById("progressBar").onclick = (e) => {
+    if (!audio.duration) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
+  };
+
+  document.getElementById("fileInput").onchange = (e) => {
+    Array.from(e.target.files).forEach(file => {
+      playlists[activePlName].unshift({ id: "loc_" + Date.now(), title: file.name.replace(/\.[^/.]+$/, ""), artist: "Мой трек", url: URL.createObjectURL(file), cover: DEFAULT_COVER, isLocal: true });
+    });
+    renderPlBar(); isPlaying = true; playIcon.innerHTML = PAUSE_SVG; loadTrack(0);
+  };
+
+  async function initViceCityRadio() {
+    renderPlBar();
+    try {
+      const [res1, res2] = await Promise.all([queryServer("Не бойся ночи"), queryServer("Юрий Шатунов")]);
+      playlists["Эфир"] = [...res1, ...res2];
+      renderPlBar();
+      if (playlists["Эфир"].length) loadTrack(0);
+    } catch (e) { playlistEl.innerHTML = '<div class="status">Ошибка: ' + e.message + '</div>'; }
+  }
+
+  initViceCityRadio();
+</script>
+</body>
+</html>
+<!-- КОНЕЦ ЧАСТИ 5 -->
